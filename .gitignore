@@ -1,0 +1,17 @@
+.gradle/
+.kotlin/
+.idea/
+*.iml
+**/build/
+**/target/
+__pycache__/
+*.py[cod]
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+.DS_Store
+.externalNativeBuild/
+.cxx/
+captures/

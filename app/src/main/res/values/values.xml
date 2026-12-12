@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Rova Player</string>
+    <color name="graphite">#0B0B0D</color>
+    <style name="Theme.Rova" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/graphite</item>
+        <item name="android:colorAccent">#F2A541</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
