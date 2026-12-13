@@ -72,7 +72,7 @@ jobs:
             cargo-${{ runner.os }}-android-ndk-27.2.12479018-
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon --stacktrace :domain:test :app:testDebugUnitTest
+        run: bash scripts/run-gradle-ci.sh android-unit-tests :domain:test :app:testDebugUnitTest
 
   android-lint:
     name: Android lint scan
@@ -127,7 +127,7 @@ jobs:
             cargo-${{ runner.os }}-android-ndk-27.2.12479018-
 
       - name: Run Android lint
-        run: ./gradlew --no-daemon --stacktrace :app:lintDebug
+        run: bash scripts/run-gradle-ci.sh android-lint :app:lintDebug
 
   android-package:
     name: Android package and alignment scan
@@ -207,7 +207,7 @@ jobs:
 
       - name: Build APKs and release bundle
         run: >-
-          ./gradlew --no-daemon --stacktrace
+          bash scripts/run-gradle-ci.sh android-package
           :app:assembleDebug
           :app:assembleRelease
           :app:bundleRelease
