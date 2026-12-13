@@ -27,7 +27,7 @@ Open the repository in Android Studio, sync Gradle, and run the `app` configurat
 cargo test --manifest-path rust/audio-engine/Cargo.toml --locked
 ```
 
-GitHub Actions runs Android unit tests and lint, builds debug and minified release APK/AAB outputs for all three native ABIs, and tests the Rust DSP crate. Release outputs are unsigned unless the four `ROVA_RELEASE_*` environment variables described in [`RELEASE.md`](RELEASE.md) are supplied from a secure secret store. Increase `rovaVersionCode` and set `rovaVersionName` for a release build.
+GitHub Actions runs Android unit tests and lint, builds and retains a debug APK artifact on CI runs, and tests the Rust DSP crate. Signed, minified release APK/AAB packages are built only for `vMAJOR.MINOR.PATCH` tags and require the four `ROVA_RELEASE_*` secrets described in [`RELEASE.md`](RELEASE.md). CI uses the tag for `versionName` and its run number for `versionCode`; local release builds should set both Gradle properties explicitly.
 
 On first use, choose a music folder in the system picker. Grant notification permission when Rova first starts playback if you want Android’s playback notification and lock-screen controls.
 

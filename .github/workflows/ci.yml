@@ -2,6 +2,10 @@ name: Build and test
 
 on:
   push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
     paths-ignore:
       - '**/README.md'
       - '**/README.*'
@@ -181,8 +185,31 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-android-ndk-27.2.12479018-
 
+      - name: Build debug APK
+        run: bash scripts/run-gradle-ci.sh android-debug-package :app:assembleDebug
+
+      - name: Verify native ELF 16 KB page alignment
+        run: >-
+          python3 scripts/verify-native-elf-alignment.py
+          --ndk "$ANDROID_HOME/ndk/27.2.12479018"
+          --jni-libs app/build/generated/rustJniLibs
+
+      - name: Verify debug APK ZIP alignment
+        run: |
+          apk="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
+
+      - name: Upload debug APK as workflow artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: rova-player-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Restore release signing key from repository secrets
-        if: github.event_name != 'pull_request'
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           ROVA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ROVA_RELEASE_KEYSTORE_BASE64 }}
           ROVA_RELEASE_STORE_PASSWORD: ${{ secrets.ROVA_RELEASE_STORE_PASSWORD }}
@@ -205,31 +232,34 @@ jobs:
             printf 'ROVA_RELEASE_KEY_PASSWORD=%s\n' "$ROVA_RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Build APKs and release bundle
-        run: >-
-          bash scripts/run-gradle-ci.sh android-package
-          :app:assembleDebug
-          :app:assembleRelease
-          :app:bundleRelease
-
-      - name: Verify native ELF 16 KB page alignment
-        run: >-
-          python3 scripts/verify-native-elf-alignment.py
-          --ndk "$ANDROID_HOME/ndk/27.2.12479018"
-          --jni-libs app/build/generated/rustJniLibs
+      - name: Build signed release APK and bundle
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          set -euo pipefail
+          version_name="${GITHUB_REF_NAME#v}"
+          if [[ ! "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tags must use vMAJOR.MINOR.PATCH with an optional pre-release suffix."
+            exit 1
+          fi
+          bash scripts/run-gradle-ci.sh android-release-package \
+            :app:assembleRelease \
+            :app:bundleRelease \
+            "-ProvaVersionCode=$GITHUB_RUN_NUMBER" \
+            "-ProvaVersionName=$version_name"
 
       - name: Verify release APK ZIP alignment
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
 
-      - name: Upload app packages as workflow artifacts
+      - name: Upload release APK and bundle as workflow artifacts
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: rova-player-android
+          name: rova-player-release-${{ github.ref_name }}
           path: |
-            app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: error

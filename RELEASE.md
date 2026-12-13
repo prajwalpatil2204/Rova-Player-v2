@@ -4,7 +4,7 @@ Rova does not contain a signing key. Never commit a keystore or signing password
 
 ## Build a candidate
 
-1. Set a unique, increasing `rovaVersionCode` and user-facing `rovaVersionName` in the release job or Gradle command.
+1. For CI, push a `vMAJOR.MINOR.PATCH` tag after review. The tag supplies `rovaVersionName`; the GitHub Actions run number supplies an increasing `rovaVersionCode`. For a local release build, pass both `-ProvaVersionCode=<positive integer>` and `-ProvaVersionName=<version>` explicitly.
 2. Install JDK 17, Android SDK Platform 36, NDK `27.2.12479018`, Rust stable and the three Android Rust targets listed in `README.md`.
 3. Run the complete local gate:
 
@@ -27,7 +27,7 @@ Rova does not contain a signing key. Never commit a keystore or signing password
    - `ROVA_RELEASE_KEY_ALIAS`
    - `ROVA_RELEASE_KEY_PASSWORD`
 
-   The package job reconstructs the keystore under the runner's temporary directory and uses the same Gradle signing variables. It only exposes signing secrets to trusted `push` and `workflow_dispatch` runs; pull-request builds remain unsigned. Trusted package runs fail early until all four secrets are configured, rather than silently producing an unsigned release.
+   CI always builds and retains a debug APK artifact for testing; it uses the distinct `.debug` application ID and debug key and is not a production release. Signed release APK/AAB packaging runs only for `v*` tags (or a manual dispatch on a tag), reconstructs the keystore under the runner's temporary directory, and uses the same Gradle signing variables. Pull-request and ordinary branch builds never receive release secrets. A tagged release fails early if any required secret is missing; it never silently publishes an unsigned release. CI artifacts are retained in GitHub Actions; Dropbox distribution is a separate upload and does not receive a public link by default.
 
    To set them with GitHub CLI from the repository root:
 
