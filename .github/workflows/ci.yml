@@ -181,6 +181,30 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-android-ndk-27.2.12479018-
 
+      - name: Restore release signing key from repository secrets
+        if: github.event_name != 'pull_request'
+        env:
+          ROVA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ROVA_RELEASE_KEYSTORE_BASE64 }}
+          ROVA_RELEASE_STORE_PASSWORD: ${{ secrets.ROVA_RELEASE_STORE_PASSWORD }}
+          ROVA_RELEASE_KEY_ALIAS: ${{ secrets.ROVA_RELEASE_KEY_ALIAS }}
+          ROVA_RELEASE_KEY_PASSWORD: ${{ secrets.ROVA_RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ROVA_RELEASE_KEYSTORE_BASE64:?Missing ROVA_RELEASE_KEYSTORE_BASE64 secret}"
+          : "${ROVA_RELEASE_STORE_PASSWORD:?Missing ROVA_RELEASE_STORE_PASSWORD secret}"
+          : "${ROVA_RELEASE_KEY_ALIAS:?Missing ROVA_RELEASE_KEY_ALIAS secret}"
+          : "${ROVA_RELEASE_KEY_PASSWORD:?Missing ROVA_RELEASE_KEY_PASSWORD secret}"
+
+          keystore="$RUNNER_TEMP/rova-release.p12"
+          printf '%s' "$ROVA_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          {
+            printf 'ROVA_RELEASE_STORE_FILE=%s\n' "$keystore"
+            printf 'ROVA_RELEASE_STORE_PASSWORD=%s\n' "$ROVA_RELEASE_STORE_PASSWORD"
+            printf 'ROVA_RELEASE_KEY_ALIAS=%s\n' "$ROVA_RELEASE_KEY_ALIAS"
+            printf 'ROVA_RELEASE_KEY_PASSWORD=%s\n' "$ROVA_RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Build APKs and release bundle
         run: >-
           ./gradlew --no-daemon --stacktrace

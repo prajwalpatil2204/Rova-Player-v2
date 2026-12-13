@@ -21,6 +21,26 @@ Rova does not contain a signing key. Never commit a keystore or signing password
 
    Do not print the variables or upload the keystore as an ordinary CI artifact. Prefer Play App Signing for Play Store distribution. Without all four variables the release outputs are unsigned.
 
+5. To sign GitHub Actions builds with the same key, add these repository Actions secrets:
+   - `ROVA_RELEASE_KEYSTORE_BASE64` — the one-line Base64 encoding of `rova-release.p12` (for example, `base64 -w 0 rova-release.p12`).
+   - `ROVA_RELEASE_STORE_PASSWORD`
+   - `ROVA_RELEASE_KEY_ALIAS`
+   - `ROVA_RELEASE_KEY_PASSWORD`
+
+   The package job reconstructs the keystore under the runner's temporary directory and uses the same Gradle signing variables. It only exposes signing secrets to trusted `push` and `workflow_dispatch` runs; pull-request builds remain unsigned. Trusted package runs fail early until all four secrets are configured, rather than silently producing an unsigned release.
+
+   To set them with GitHub CLI from the repository root:
+
+   ```sh
+   set -a
+   . ./.release-signing.env
+   set +a
+   base64 < rova-release.p12 | tr -d '\n' | gh secret set ROVA_RELEASE_KEYSTORE_BASE64 --repo prajwalpatil2204/Rova-Player-v2
+   printf '%s' "$ROVA_RELEASE_STORE_PASSWORD" | gh secret set ROVA_RELEASE_STORE_PASSWORD --repo prajwalpatil2204/Rova-Player-v2
+   printf '%s' "$ROVA_RELEASE_KEY_ALIAS" | gh secret set ROVA_RELEASE_KEY_ALIAS --repo prajwalpatil2204/Rova-Player-v2
+   printf '%s' "$ROVA_RELEASE_KEY_PASSWORD" | gh secret set ROVA_RELEASE_KEY_PASSWORD --repo prajwalpatil2204/Rova-Player-v2
+   ```
+
 ## Before publishing
 
 - Run the signed APK/AAB on a physical API 26 device and a current Android version. Exercise SAF grant/revoke, empty/corrupt preference recovery, queue restoration after process death, notification/lock-screen controls, wired/Bluetooth route changes, and playback of representative formats.

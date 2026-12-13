@@ -15,3 +15,6 @@ local.properties
 .externalNativeBuild/
 .cxx/
 captures/
+
+*.p12
+.release-signing.env
