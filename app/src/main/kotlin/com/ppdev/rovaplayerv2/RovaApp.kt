@@ -405,8 +405,7 @@ private fun PageHost(
         } ?: MissingPage("Playlist is no longer available.", back)
         "Folder" -> browse.folders.firstOrNull { it.uri == id }?.let { SongsScreen(browse, actions, it) }
             ?: MissingPage("Folder access is no longer available.", back)
-        "Player" -> if (playback.track != null) {
-            val track = playback.track
+        "Player" -> playback.track?.let { track ->
             NowPlayingScreen(playback, positionMs, liked, settings.tintArtwork,
                 outputs.firstOrNull { it.active }?.name, dispatch,
                 PlayerLinks(
@@ -421,7 +420,7 @@ private fun PageHost(
                     studio = { openRoute("StudioPlayer") },
                     queue = { openRoute("Queue") },
                 ), expanded = expanded)
-        } else MissingPage("Play a song to open the player.", back)
+        } ?: MissingPage("Play a song to open the player.", back)
         "Lyrics" -> playback.track?.let { track ->
             val lines by produceState<List<LyricLine>?>(null, track.id) { value = loadLyrics(track) }
             LyricsScreen(playback, positionMs, lines, settings.tintArtwork, dispatch, back) { openRoute("Queue") }
