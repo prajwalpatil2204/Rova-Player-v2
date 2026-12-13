@@ -27,9 +27,9 @@ Rova does not contain a signing key. Never commit a keystore or signing password
    - `ROVA_RELEASE_KEY_ALIAS`
    - `ROVA_RELEASE_KEY_PASSWORD`
 
-   CI always builds and retains a debug APK artifact for testing; it uses the distinct `.debug` application ID and debug key and is not a production release. Signed release APK/AAB packaging runs only for `v*` tags (or a manual dispatch on a tag), reconstructs the keystore under the runner's temporary directory, and uses the same Gradle signing variables. Pull-request and ordinary branch builds never receive release secrets. A tagged release fails early if any required secret is missing; it never silently publishes an unsigned release. CI artifacts are retained in GitHub Actions; Dropbox distribution is a separate upload and does not receive a public link by default.
+   CI always builds and retains a debug APK artifact for testing; it uses the distinct `.debug` application ID and debug key and is not a production release. Signed release APK/AAB packaging runs only for `v*` tags (or a manual dispatch on a tag), reconstructs the keystore under the runner's temporary directory, and uses the same Gradle signing variables. Pull-request and ordinary branch builds never receive release secrets. A tagged release fails early if any required secret is missing; it never silently publishes an unsigned release. Signed releases remain in GitHub Actions artifacts; the Dropbox path below is for opt-in debug QA builds only.
 
-   To set them with GitHub CLI from the repository root:
+   To set the release-signing secrets with GitHub CLI from the repository root:
 
    ```sh
    set -a
@@ -40,6 +40,10 @@ Rova does not contain a signing key. Never commit a keystore or signing password
    printf '%s' "$ROVA_RELEASE_KEY_ALIAS" | gh secret set ROVA_RELEASE_KEY_ALIAS --repo prajwalpatil2204/Rova-Player-v2
    printf '%s' "$ROVA_RELEASE_KEY_PASSWORD" | gh secret set ROVA_RELEASE_KEY_PASSWORD --repo prajwalpatil2204/Rova-Player-v2
    ```
+
+## Publish a debug build to Dropbox
+
+Debug APKs are retained as the `rova-player-debug` GitHub Actions artifact. To copy one to the private `/Rova Player/Debug Builds` folder, configure a Dropbox app with Full Dropbox access, only the `files.content.write` scope, and offline refresh-token access. Add `ROVA_DROPBOX_APP_KEY`, `ROVA_DROPBOX_APP_SECRET`, and `ROVA_DROPBOX_REFRESH_TOKEN` as GitHub Actions secrets; never put these values in Git or chat. In Actions, run **Build and test** on the desired branch and enable `publish_debug_to_dropbox`; the APK is uploaded as `rova-player-debug-<short-commit>.apk`. The workflow does not create a public share link. A stable debug signing key is not configured in CI, so testers may need to uninstall an older debug build before installing a new one.
 
 ## Before publishing
 

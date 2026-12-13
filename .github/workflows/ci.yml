@@ -14,6 +14,12 @@ on:
       - '**/README.md'
       - '**/README.*'
   workflow_dispatch:
+    inputs:
+      publish_debug_to_dropbox:
+        description: Publish the debug APK to the private Dropbox QA folder
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -207,6 +213,15 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish debug APK to Dropbox
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_debug_to_dropbox
+        env:
+          ROVA_DROPBOX_APP_KEY: ${{ secrets.ROVA_DROPBOX_APP_KEY }}
+          ROVA_DROPBOX_APP_SECRET: ${{ secrets.ROVA_DROPBOX_APP_SECRET }}
+          ROVA_DROPBOX_REFRESH_TOKEN: ${{ secrets.ROVA_DROPBOX_REFRESH_TOKEN }}
+          ROVA_DROPBOX_FOLDER: /Rova Player/Debug Builds
+        run: bash scripts/publish-debug-to-dropbox.sh app/build/outputs/apk/debug/app-debug.apk
 
       - name: Restore release signing key from repository secrets
         if: startsWith(github.ref, 'refs/tags/v')
