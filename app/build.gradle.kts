@@ -1,5 +1,6 @@
 import org.gradle.api.GradleException
 import java.io.File
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -103,7 +104,7 @@ val buildRustAudioEngine by tasks.registering {
             ?: System.getenv("NDK_HOME")
         val candidates = listOfNotNull(ndkOverride?.let(::File), File(sdkDirectory, "ndk/$requiredNdkVersion")).distinct()
         fun ndkRevision(directory: File): String? = try {
-            val properties = java.util.Properties()
+            val properties = Properties()
             File(directory, "source.properties").inputStream().use { properties.load(it) }
             properties.getProperty("Pkg.Revision")
         } catch (_: Exception) {
