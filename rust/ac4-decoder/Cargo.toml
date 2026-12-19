@@ -1,0 +1,11 @@
+[package]
+name = "rova-ac4-decoder"
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Progressive Rust port of the AC-4 decoder from dmt-ffmpeg"
+
+[lib]
+name = "rova_ac4_decoder"
+crate-type = ["rlib"]

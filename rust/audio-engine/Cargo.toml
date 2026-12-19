@@ -1,0 +1,15 @@
+[package]
+name = "rova-audio-engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "rova_audio_engine"
+crate-type = ["staticlib"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

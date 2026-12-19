@@ -1,0 +1,52 @@
+package com.ppdev.rovaplayerv2.designsystem
+
+object RovaIcons {
+    val Home = R.drawable.ic_home
+    val Library = R.drawable.ic_library
+    val Search = R.drawable.ic_search
+    val Studio = R.drawable.ic_studio
+    val Play = R.drawable.ic_play
+    val Pause = R.drawable.ic_pause
+    val Next = R.drawable.ic_next
+    val Previous = R.drawable.ic_previous
+    val Shuffle = R.drawable.ic_shuffle
+    val Repeat = R.drawable.ic_repeat
+    val Queue = R.drawable.ic_queue
+    val Heart = R.drawable.ic_heart
+    val More = R.drawable.ic_more
+    val Back = R.drawable.ic_back
+    val Collapse = R.drawable.ic_collapse
+    val Chevron = R.drawable.ic_chevron
+    val Equalizer = R.drawable.ic_equalizer
+    val Output = R.drawable.ic_output
+    val Info = R.drawable.ic_info
+    val Album = R.drawable.ic_album
+    val Artist = R.drawable.ic_artist
+    val Genre = R.drawable.ic_genre
+    val Song = R.drawable.ic_song
+    val Playlist = R.drawable.ic_playlist
+    val Settings = R.drawable.ic_settings
+    val Liked = R.drawable.ic_liked
+    val Lyrics = R.drawable.ic_lyrics
+    val Folder = R.drawable.ic_folder
+    val Sort = R.drawable.ic_sort
+    val Grid = R.drawable.ic_grid
+    val List = R.drawable.ic_list
+    val Drag = R.drawable.ic_drag
+    val Add = R.drawable.ic_add
+    val Close = R.drawable.ic_close
+    val Refresh = R.drawable.ic_refresh
+    val Lossless = R.drawable.ic_lossless
+    val HiRes = R.drawable.ic_hi_res
+    val Check = R.drawable.ic_check
+    val Up = R.drawable.ic_up
+    val Headphones = R.drawable.ic_headphones
+    val Copy = R.drawable.ic_copy
+    val Phone = R.drawable.ic_phone
+    val Bluetooth = R.drawable.ic_bluetooth
+    val Usb = R.drawable.ic_usb
+    val Delete = R.drawable.ic_delete
+    val Level = R.drawable.ic_level
+    val Warning = R.drawable.ic_warning
+    val RepeatOne = R.drawable.ic_repeat_one
+}
