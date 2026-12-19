@@ -81,7 +81,9 @@ private fun report(
         ).filterNot { it.first == "Restriction" && it.second == null }),
         ReportGroup("Output path", "Current settings", listOf(
             "Engine" to "Media3 ExoPlayer",
-            "Rust DSP" to if (nativeDspAvailable) dsp.description else "Unavailable · bypassed",
+            "Rust DSP" to if (nativeDspAvailable) settings.dsp.description else "Unavailable · bypassed",
+            "App volume" to "${(settings.appVolume * 100).toInt()}%",
+            "Playback rate" to "${playbackSpeedLabel(settings.playbackSpeed)} · ${settings.pitchSemitones} semitones",
             "PCM output" to when (settings.pcmOutputFormat) {
                 PcmOutputFormat.Default -> "Default"
                 PcmOutputFormat.Float32 -> "Float 32 requested · where supported"
