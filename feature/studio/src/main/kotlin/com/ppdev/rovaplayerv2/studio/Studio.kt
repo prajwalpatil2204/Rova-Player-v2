@@ -117,6 +117,29 @@ fun EffectsScreen(
     StudioPage("Effects & DSP", back) {
         Hint(if (nativeDspAvailable) "Rust processes decoded PCM in order. Turn a processor off to bypass it."
             else "The Rust engine isn’t loaded. Playback passes through without DSP processing.")
+        Group("Playback rate and pitch") {
+            Text("Playback speed", Modifier.padding(top = 12.dp), style = type.labelLarge)
+            ChoiceChips(
+                labels = playbackSpeeds.map(::playbackSpeedLabel),
+                selected = playbackSpeeds.indexOf(settings.playbackSpeed),
+                modifier = Modifier.padding(vertical = 8.dp),
+            ) { index -> change(settings.copy(playbackSpeed = playbackSpeeds[index])) }
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Pitch shift", Modifier.weight(1f), style = type.labelLarge)
+                Text("${if (settings.pitchSemitones > 0) "+" else ""}${settings.pitchSemitones} semitones",
+                    style = Measured, color = colors.primary)
+            }
+            AudioSlider(
+                settings.pitchSemitones.toFloat(),
+                "Pitch shift",
+                "${settings.pitchSemitones} semitones",
+                Modifier.fillMaxWidth(),
+                range = -12f..12f,
+                step = 1f,
+                onChange = { change(settings.copy(pitchSemitones = it.toInt())) },
+            )
+            Hint("Media3 adjusts speed and pitch in software; this does not change or guarantee the hardware output sample rate.")
+        }
         Group("Processing chain") {
             ToggleRow("1   Preamp", "${gainLabel(dsp.preampDb)} dB", dsp.preampEnabled) {
                 change(settings.copy(dsp = dsp.copy(preampEnabled = it)))
@@ -126,9 +149,32 @@ fun EffectsScreen(
                 change(settings.copy(dsp = dsp.copy(eqEnabled = it)))
             }
             HorizontalDivider()
+            ToggleRow("3   Stereo center reduction", "Attenuate centered content in a stereo mix.", dsp.centerReductionEnabled) {
+                change(settings.copy(dsp = dsp.copy(centerReductionEnabled = it)))
+            }
+            if (dsp.centerReductionEnabled) {
+                Text("Center reduction · ${(dsp.centerReduction * 100).toInt()}%",
+                    Modifier.padding(top = 8.dp), style = type.bodySmall, color = colors.onSurfaceVariant)
+                AudioSlider(
+                    dsp.centerReduction,
+                    "Stereo center reduction",
+                    "${(dsp.centerReduction * 100).toInt()} percent",
+                    Modifier.fillMaxWidth(),
+                    range = 0f..1f,
+                    step = .01f,
+                    bipolar = false,
+                    onChange = { change(settings.copy(dsp = dsp.copy(centerReductionEnabled = true, centerReduction = it))) },
+                )
+                Hint("This karaoke-style effect only processes the front left and right channels; results depend on the mix.")
+            }
+            HorizontalDivider()
+            ToggleRow("4   Compressor", "Fixed 4:1 compression above −6 dBFS to soften louder peaks.", dsp.compressorEnabled) {
+                change(settings.copy(dsp = dsp.copy(compressorEnabled = it)))
+            }
+            HorizontalDivider()
             MenuRow("Adjust equalizer and preamp", onClick = equalizer)
         }
-        Hint(if (nativeDspAvailable) "Rova’s Rust engine processes Media3-decoded PCM16 or Float32, depending on the output-format setting and support. Android still controls final routing and mixing."
+        Hint(if (nativeDspAvailable) "Rova’s Rust engine processes Media3-decoded PCM16 or Float32. Android still controls final routing and mixing."
             else "The Rust DSP library is not available in this build; the audio sink is currently bypassed.")
         Group("Playback behaviour") {
             ToggleRow("Pause when headphones disconnect", "Pause when a wired or Bluetooth connection is lost.", settings.pauseOnDisconnect) {

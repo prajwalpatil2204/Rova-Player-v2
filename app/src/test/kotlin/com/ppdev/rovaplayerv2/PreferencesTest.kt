@@ -37,8 +37,12 @@ class PreferencesTest {
             audioFocus = false,
             audioDecoder = AudioDecoder.FFmpeg,
             pcmOutputFormat = PcmOutputFormat.Float32,
+            appVolume = .74f,
+            playbackSpeed = 1.15f,
+            pitchSemitones = 4,
             dsp = DspSettings(eqEnabled = true, bands = List(10) { if (it == 3) 4f else 0f },
-                preampEnabled = true, preampDb = -2.5f),
+                preampEnabled = true, preampDb = -2.5f, centerReductionEnabled = true,
+                centerReduction = .65f, compressorEnabled = true),
         )
 
         prefs.save(settings)
@@ -61,8 +65,25 @@ class PreferencesTest {
 
         assertEquals(AudioDecoder.Android, unknown.settings().audioDecoder)
         assertEquals(PcmOutputFormat.Default, unknown.settings().pcmOutputFormat)
+        assertEquals(1f, unknown.settings().appVolume)
+        assertEquals(1f, unknown.settings().playbackSpeed)
+        assertEquals(0, unknown.settings().pitchSemitones)
         assertEquals(AudioDecoder.Android, legacy.settings().audioDecoder)
         assertEquals(PcmOutputFormat.Default, legacy.settings().pcmOutputFormat)
+        assertEquals(1f, legacy.settings().appVolume)
+        assertEquals(1f, legacy.settings().playbackSpeed)
+        assertFalse(legacy.settings().dsp.centerReductionEnabled)
+        assertFalse(legacy.settings().dsp.compressorEnabled)
+    }
+
+    @Test fun outOfRangeSoundControlsAreDiscardedAsOneInvalidSettingsSnapshot() {
+        val gains = "[0,0,0,0,0,0,0,0,0,0]"
+        val prefs = MemoryPreferences(mapOf(
+            SETTINGS_KEY to """{"schema":1,"gains":$gains,"appVolume":1.2,"playbackSpeed":1.03,"pitchSemitones":13}""",
+        ))
+
+        assertEquals(Settings(), prefs.settings())
+        assertFalse(prefs.contains(SETTINGS_KEY))
     }
 
     @Test fun playlistsAlwaysIncludeFavoritesAndIgnoreMalformedEntries() {

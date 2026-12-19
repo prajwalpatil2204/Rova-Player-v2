@@ -60,6 +60,22 @@ fun SettingsScreen(
             }
         }
         Group("Playback") {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Application volume", Modifier.weight(1f), style = type.labelLarge, color = colors.onSurface)
+                Text("${(settings.appVolume * 100).toInt()}%", style = Measured, color = colors.primary)
+            }
+            AudioSlider(
+                settings.appVolume,
+                "Application volume",
+                "${(settings.appVolume * 100).toInt()} percent",
+                Modifier.fillMaxWidth(),
+                range = 0f..1f,
+                step = .01f,
+                bipolar = false,
+                onChange = { change(settings.copy(appVolume = it)) },
+            )
+            Hint("Changes Rova's playback level only; Android's system media volume is unchanged.")
+            HorizontalDivider()
             MenuRow("Headphones and interruptions", "Audio focus and pause on disconnect", onClick = effects)
             HorizontalDivider()
             MenuRow("Notifications", "Manage playback controls in Android", onClick = notifications)
@@ -89,6 +105,7 @@ fun SettingsScreen(
                 selected = pcmFormats.indexOf(settings.pcmOutputFormat),
                 modifier = Modifier.padding(vertical = 10.dp),
             ) { index -> change(settings.copy(pcmOutputFormat = pcmFormats[index])) }
+            Hint("Rova currently outputs through Media3 AudioTrack and Android's system mixer. Exclusive USB/DoP/Native DSD and forced hardware sample rates aren't supported.")
             HorizontalDivider()
             MenuRow("Audio Studio", "Equalizer, DSP chain, output and formats", onClick = studio)
             HorizontalDivider()

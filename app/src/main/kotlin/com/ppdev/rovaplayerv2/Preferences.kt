@@ -109,11 +109,17 @@ internal fun SharedPreferences.settings(): Settings {
             audioFocus = data.optBoolean("focus", true),
             audioDecoder = audioDecoder(data.string("audioDecoder")),
             pcmOutputFormat = pcmOutputFormat(data.string("pcmOutputFormat")),
+            appVolume = data.optDouble("appVolume", 1.0).toFloat(),
+            playbackSpeed = data.optDouble("playbackSpeed", 1.0).toFloat(),
+            pitchSemitones = data.optInt("pitchSemitones", 0),
             dsp = DspSettings(
                 eqEnabled = data.optBoolean("eq"),
                 bands = List(bandFrequencies.size) { gains.getDouble(it).toFloat() },
                 preampEnabled = data.optBoolean("preamp"),
                 preampDb = data.optDouble("db", 0.0).toFloat(),
+                centerReductionEnabled = data.optBoolean("centerReductionEnabled"),
+                centerReduction = data.optDouble("centerReduction", 0.5).toFloat(),
+                compressorEnabled = data.optBoolean("compressorEnabled"),
             ),
         )
     } catch (_: Exception) {
@@ -133,10 +139,16 @@ internal fun SharedPreferences.save(settings: Settings) {
         put("focus", settings.audioFocus)
         put("audioDecoder", if (settings.audioDecoder == AudioDecoder.FFmpeg) "ffmpeg" else "android")
         put("pcmOutputFormat", if (settings.pcmOutputFormat == PcmOutputFormat.Float32) "float32" else "default")
+        put("appVolume", settings.appVolume.toDouble())
+        put("playbackSpeed", settings.playbackSpeed.toDouble())
+        put("pitchSemitones", settings.pitchSemitones)
         put("eq", settings.dsp.eqEnabled)
         put("gains", JSONArray(settings.dsp.bands))
         put("preamp", settings.dsp.preampEnabled)
         put("db", settings.dsp.preampDb.toDouble())
+        put("centerReductionEnabled", settings.dsp.centerReductionEnabled)
+        put("centerReduction", settings.dsp.centerReduction.toDouble())
+        put("compressorEnabled", settings.dsp.compressorEnabled)
     }
     edit().putString(SETTINGS_KEY, data.toString()).apply()
 }

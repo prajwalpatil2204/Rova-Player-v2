@@ -50,7 +50,13 @@ class LyricsAndQueueTest {
         assertEquals("Preamp +3.0 dB → EQ · Flat", active.description)
         assertEquals("Custom", active.copy(bands = List(10) { if (it == 2) 0.5f else 0f }).preset)
         assertFalse(DspSettings().eqEnabled)
+        val vocalEffect = active.copy(centerReductionEnabled = true, centerReduction = .65f, compressorEnabled = true)
+        assertEquals("Preamp +3.0 dB → EQ · Flat → Center reduction · 65% → Compressor", vocalEffect.description)
         assertTrue(runCatching { DspSettings(preampDb = 12.5f) }.isFailure)
         assertTrue(runCatching { DspSettings(bands = listOf(0f)) }.isFailure)
+        assertTrue(runCatching { DspSettings(centerReduction = 1.01f) }.isFailure)
+        assertTrue(runCatching { Settings(appVolume = 1.01f) }.isFailure)
+        assertTrue(runCatching { Settings(playbackSpeed = 1.03f) }.isFailure)
+        assertEquals("×0.90", playbackSpeedLabel(.90f))
     }
 }

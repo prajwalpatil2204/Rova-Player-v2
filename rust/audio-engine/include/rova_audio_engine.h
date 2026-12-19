@@ -19,7 +19,10 @@ int32_t rova_audio_engine_configure(
     uint8_t preamp_enabled,
     float preamp_db,
     const float *band_db,
-    size_t band_count);
+    size_t band_count,
+    /* Normalized 0..1 attenuation of centered stereo content; zero bypasses it. */
+    float center_reduction,
+    uint8_t compressor_enabled);
 /* Interleaved native-endian signed PCM16. Input and output must not overlap. */
 int32_t rova_audio_engine_process(
     RovaAudioEngine *engine,
