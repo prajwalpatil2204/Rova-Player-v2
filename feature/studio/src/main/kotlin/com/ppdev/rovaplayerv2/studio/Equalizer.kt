@@ -27,7 +27,9 @@ fun EqualizerScreen(dsp: DspSettings, change: (DspSettings) -> Unit, back: () ->
     val names = presets.keys.toList()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         BackBar(back) {
-                TextAction("Reset") { change(DspSettings()) }
+                TextAction("Reset") {
+                    change(dsp.copy(eqEnabled = false, bands = presets.getValue("Flat"), preampEnabled = false, preampDb = 0f))
+                }
         }
         Column(Modifier.padding(horizontal = gutter, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             ScreenTitle("Equalizer") {

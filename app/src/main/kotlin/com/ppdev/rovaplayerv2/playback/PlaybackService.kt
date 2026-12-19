@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
@@ -31,6 +32,11 @@ import com.ppdev.rovaplayerv2.domain.PcmOutputFormat
 import com.ppdev.rovaplayerv2.domain.Settings
 import java.util.ArrayList
 import java.nio.ByteBuffer
+
+private fun parametersForSettings(settings: Settings) = PlaybackParameters(
+    settings.playbackSpeed,
+    Math.pow(2.0, settings.pitchSemitones / 12.0).toFloat(),
+)
 
 @UnstableApi
 class PlaybackService : MediaSessionService() {
@@ -60,6 +66,8 @@ class PlaybackService : MediaSessionService() {
             } else {
                 player.setHandleAudioBecomingNoisy(settings.pauseOnDisconnect)
                 player.setAudioAttributes(AudioAttributes.DEFAULT, settings.audioFocus)
+                player.volume = settings.appVolume
+                player.playbackParameters = parametersForSettings(settings)
             }
         }
     }
@@ -139,6 +147,10 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(settings.pauseOnDisconnect)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+            .apply {
+                volume = settings.appVolume
+                playbackParameters = parametersForSettings(settings)
+            }
     }
 
     private fun replacePlayer(settings: Settings) {
@@ -150,8 +162,8 @@ class PlaybackService : MediaSessionService() {
         val shouldResume = old.playWhenReady && old.playbackState != Player.STATE_ENDED
         val shuffle = old.shuffleModeEnabled
         val repeat = old.repeatMode
-        val parameters = old.playbackParameters
-        val volume = old.volume
+        val parameters = parametersForSettings(settings)
+        val volume = settings.appVolume
         saveQueue(changed = false)
 
         old.removeListener(playbackListener)
@@ -244,13 +256,16 @@ private class RovaProcessor : BaseAudioProcessor() {
         val output = replaceOutputBuffer(inputBuffer.remaining())
         val config = settings
         val bytes = inputBuffer.remaining()
-        if (engineHandle == 0L || (!config.eqEnabled && !config.preampEnabled)) {
+        if (engineHandle == 0L || (!config.eqEnabled && !config.preampEnabled
+                && !config.centerReductionEnabled && !config.compressorEnabled)) {
             output.put(inputBuffer)
         } else {
             if (appliedSettings != config) {
                 val configured = RustAudioEngine.configure(
                     engineHandle, config.eqEnabled, config.preampEnabled, config.preampDb,
                     config.bands.toFloatArray(),
+                    if (config.centerReductionEnabled) config.centerReduction else 0f,
+                    config.compressorEnabled,
                 )
                 if (configured) appliedSettings = config
             }

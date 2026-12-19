@@ -21,7 +21,8 @@ Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeCreate(
 JNIEXPORT jboolean JNICALL
 Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeConfigure(
     JNIEnv *env, jobject self, jlong handle, jboolean equalizer_enabled,
-    jboolean preamp_enabled, jfloat preamp_db, jfloatArray band_db) {
+    jboolean preamp_enabled, jfloat preamp_db, jfloatArray band_db,
+    jfloat center_reduction, jboolean compressor_enabled) {
     (void)self;
     if (handle == 0 || band_db == NULL || (*env)->GetArrayLength(env, band_db) != BAND_COUNT) {
         return JNI_FALSE;
@@ -37,7 +38,9 @@ Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeConfigure(
         preamp_enabled == JNI_TRUE,
         (float)preamp_db,
         gains,
-        BAND_COUNT);
+        BAND_COUNT,
+        (float)center_reduction,
+        compressor_enabled == JNI_TRUE);
     return result == 0 ? JNI_TRUE : JNI_FALSE;
 }
 

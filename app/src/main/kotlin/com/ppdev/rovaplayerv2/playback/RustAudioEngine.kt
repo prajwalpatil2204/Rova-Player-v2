@@ -3,7 +3,7 @@ package com.ppdev.rovaplayerv2.playback
 import androidx.annotation.Keep
 import java.nio.ByteBuffer
 
-/** Thin JNI owner for the allocation-free Rust PCM16/Float32 DSP engine. */
+/** Thin JNI owner for the allocation-free Rust PCM16/Float32 EQ, preamp and dynamics engine. */
 @Keep
 internal object RustAudioEngine {
     private val libraryLoaded: Boolean = try {
@@ -24,9 +24,9 @@ internal object RustAudioEngine {
 
     fun configure(
         handle: Long, equalizerEnabled: Boolean, preampEnabled: Boolean,
-        preampDb: Float, bandDb: FloatArray,
+        preampDb: Float, bandDb: FloatArray, centerReduction: Float, compressorEnabled: Boolean,
     ): Boolean = handle != 0L && nativeOr(false) {
-        nativeConfigure(handle, equalizerEnabled, preampEnabled, preampDb, bandDb)
+        nativeConfigure(handle, equalizerEnabled, preampEnabled, preampDb, bandDb, centerReduction, compressorEnabled)
     }
 
     fun process(
@@ -81,7 +81,7 @@ internal object RustAudioEngine {
     private external fun nativeCreate(sampleRateHz: Int, channels: Int): Long
     private external fun nativeConfigure(
         handle: Long, equalizerEnabled: Boolean, preampEnabled: Boolean,
-        preampDb: Float, bandDb: FloatArray,
+        preampDb: Float, bandDb: FloatArray, centerReduction: Float, compressorEnabled: Boolean,
     ): Boolean
     private external fun nativeProcess(
         handle: Long, input: ByteBuffer, inputOffset: Int,

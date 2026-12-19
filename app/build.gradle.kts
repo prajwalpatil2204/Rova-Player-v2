@@ -206,9 +206,10 @@ val verifyFfmpegNative by tasks.registering {
         }
     }
 }
-tasks.matching { it.name.startsWith("package") || it.name.startsWith("bundle") }.configureEach {
-    dependsOn(verifyFfmpegNative)
-}
+// Verify packaged APK/AAB variants only. Resource-packaging tasks also run for unit tests and lint;
+// making those depend on built FFmpeg archives unnecessarily blocks host-side validation.
+tasks.matching { it.name in setOf("packageDebug", "packageRelease", "bundleDebug", "bundleRelease") }
+    .configureEach { dependsOn(verifyFfmpegNative) }
 
 dependencies {
     implementation(project(":domain"))
