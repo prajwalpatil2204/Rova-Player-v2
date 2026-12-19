@@ -78,7 +78,8 @@ impl Biquad {
     }
 }
 
-/// PCM16 processing core. Construct and configure away from per-sample work; process allocates nothing.
+/// Interleaved PCM processing core. Construct and configure away from per-sample work;
+/// both the PCM16 and PCM Float32 process paths allocate nothing.
 struct Engine {
     sample_rate_hz: u32,
     channels: usize,
@@ -150,6 +151,40 @@ impl Engine {
         true
     }
 
+    /// Processes interleaved native-endian IEEE-754 PCM Float32 samples.
+    fn process_float32(&mut self, input: &[u8], output: &mut [u8]) -> bool {
+        let frame_size = self.channels * std::mem::size_of::<f32>();
+        if input.len() != output.len() || frame_size == 0 || input.len() % frame_size != 0 {
+            return false;
+        }
+
+        let mut channel = 0;
+        for (source, destination) in input.chunks_exact(4).zip(output.chunks_exact_mut(4)) {
+            let decoded = f32::from_ne_bytes([source[0], source[1], source[2], source[3]]);
+            // Android PCM Float is normalized. Sanitize malformed non-finite samples before they
+            // can poison the persistent filter history, then clamp the processed output to range.
+            let mut sample = if decoded.is_finite() {
+                decoded.clamp(-1.0, 1.0) * self.gain
+            } else {
+                0.0
+            };
+            for filter in &mut self.filters {
+                sample = filter.process(sample, channel);
+            }
+            let sample = if sample.is_finite() {
+                sample.clamp(-1.0, 1.0)
+            } else {
+                0.0
+            };
+            destination.copy_from_slice(&sample.to_ne_bytes());
+            channel += 1;
+            if channel == self.channels {
+                channel = 0;
+            }
+        }
+        true
+    }
+
     fn reset(&mut self) {
         for filter in &mut self.filters {
             filter.reset();
@@ -204,6 +239,9 @@ pub unsafe extern "C" fn rova_audio_engine_configure(
     }
 }
 
+/// Processes interleaved native-endian signed PCM16 bytes through the configured DSP.
+/// Returns the number of bytes written, or `-1` when the engine or buffers are invalid.
+///
 /// # Safety
 /// `engine` must be live. `input` and `output` must each address `byte_count` readable/writable
 /// bytes respectively, remain valid for the call, and not overlap.
@@ -249,6 +287,55 @@ pub unsafe extern "C" fn rova_audio_engine_process(
     }
 }
 
+/// Processes interleaved native-endian IEEE-754 PCM Float32 bytes through the configured DSP.
+/// Returns the number of bytes written, or `-1` when the engine or buffers are invalid.
+///
+/// # Safety
+/// `engine` must be a live handle returned by `rova_audio_engine_create`; `input` and `output`
+/// must each address `byte_count` readable/writable bytes respectively, remain valid for the call,
+/// and not overlap.
+#[no_mangle]
+pub unsafe extern "C" fn rova_audio_engine_process_float32(
+    engine: *mut RovaAudioEngine,
+    input: *const u8,
+    output: *mut u8,
+    byte_count: usize,
+) -> i32 {
+    if engine.is_null() || (byte_count > 0 && (input.is_null() || output.is_null())) {
+        return -1;
+    }
+    if byte_count == 0 {
+        return 0;
+    }
+    if byte_count > i32::MAX as usize {
+        return -1;
+    }
+
+    let input_start = input as usize;
+    let output_start = output as usize;
+    let Some(input_end) = input_start.checked_add(byte_count) else {
+        return -1;
+    };
+    let Some(output_end) = output_start.checked_add(byte_count) else {
+        return -1;
+    };
+    if input_start < output_end && output_start < input_end {
+        return -1;
+    }
+
+    // SAFETY: Buffer validity, length, and non-overlap are part of this FFI function's contract.
+    let input = unsafe { std::slice::from_raw_parts(input, byte_count) };
+    // SAFETY: Buffer validity, length, and non-overlap are part of this FFI function's contract.
+    let output = unsafe { std::slice::from_raw_parts_mut(output, byte_count) };
+    // SAFETY: The live engine pointer is part of this FFI function's contract.
+    let engine = unsafe { &mut *engine };
+    if engine.inner.process_float32(input, output) {
+        byte_count as i32
+    } else {
+        -1
+    }
+}
+
 /// # Safety
 /// `engine` must be a live handle returned by `rova_audio_engine_create`.
 #[no_mangle]
@@ -284,6 +371,17 @@ mod tests {
             .collect()
     }
 
+    fn float_samples_to_bytes(samples: &[f32]) -> Vec<u8> {
+        samples.iter().flat_map(|sample| sample.to_ne_bytes()).collect()
+    }
+
+    fn bytes_to_float_samples(bytes: &[u8]) -> Vec<f32> {
+        bytes
+            .chunks_exact(4)
+            .map(|sample| f32::from_ne_bytes([sample[0], sample[1], sample[2], sample[3]]))
+            .collect()
+    }
+
     #[test]
     fn bypass_is_bit_exact_for_interleaved_pcm16() {
         let samples = [i16::MIN, -12_000, -1, 0, 1, 900, i16::MAX, 17];
@@ -307,6 +405,47 @@ mod tests {
         assert_eq!(output[1], -3_991);
         assert_eq!(output[2], i16::MAX);
         assert_eq!(output[3], i16::MIN);
+    }
+
+    #[test]
+    fn bypass_is_bit_exact_for_interleaved_float32() {
+        let samples = [-1.0, -0.5, -0.0, 0.0, 0.1, 0.5, 1.0, 0.75];
+        let input = float_samples_to_bytes(&samples);
+        let mut output = vec![0; input.len()];
+        let mut engine = Engine::new(48_000, 2);
+        assert!(engine.process_float32(&input, &mut output));
+        assert_eq!(input, output);
+    }
+
+    #[test]
+    fn float32_preamp_scales_without_integer_quantization_and_clips() {
+        let input = float_samples_to_bytes(&[0.25, -0.5, 0.75, -1.0]);
+        let mut output = vec![0; input.len()];
+        let mut engine = Engine::new(48_000, 2);
+        let flat = [0.0; BAND_COUNT];
+        assert!(engine.configure(false, true, 6.0, &flat));
+        assert!(engine.process_float32(&input, &mut output));
+        let output = bytes_to_float_samples(&output);
+        assert!((output[0] - 0.498_815).abs() < 0.001);
+        assert!((output[1] + 0.997_63).abs() < 0.001);
+        assert_eq!(output[2], 1.0);
+        assert_eq!(output[3], -1.0);
+    }
+
+    #[test]
+    fn float32_sanitizes_non_finite_samples_and_rejects_partial_frames() {
+        let input = float_samples_to_bytes(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.25]);
+        let mut output = vec![0; input.len()];
+        let mut engine = Engine::new(48_000, 2);
+        let flat = [0.0; BAND_COUNT];
+        assert!(engine.configure(false, true, 6.0, &flat));
+        assert!(engine.process_float32(&input, &mut output));
+        let output = bytes_to_float_samples(&output);
+        assert_eq!(&output[..3], &[0.0, 0.0, 0.0]);
+        assert!((output[3] - 0.498_815).abs() < 0.001);
+
+        let mut short_output = [0_u8; 7];
+        assert!(!engine.process_float32(&[0; 7], &mut short_output));
     }
 
     #[test]
@@ -380,6 +519,27 @@ mod tests {
         // SAFETY: The engine is live; both buffers are valid, equal-length, and non-overlapping.
         let written = unsafe {
             rova_audio_engine_process(handle, input.as_ptr(), output.as_mut_ptr(), input.len())
+        };
+        assert_eq!(written, input.len() as i32);
+        assert_eq!(output, input);
+        // SAFETY: This test owns the handle and destroys it exactly once.
+        unsafe { rova_audio_engine_destroy(handle) };
+    }
+
+    #[test]
+    fn ffi_round_trip_preserves_bypass_float32() {
+        let handle = rova_audio_engine_create(48_000, 2);
+        assert!(!handle.is_null());
+        let input = float_samples_to_bytes(&[-1.0, -0.25, 0.0, 0.75]);
+        let mut output = vec![0; input.len()];
+        // SAFETY: The engine is live; both buffers are valid, equal-length, and non-overlapping.
+        let written = unsafe {
+            rova_audio_engine_process_float32(
+                handle,
+                input.as_ptr(),
+                output.as_mut_ptr(),
+                input.len(),
+            )
         };
         assert_eq!(written, input.len() as i32);
         assert_eq!(output, input);

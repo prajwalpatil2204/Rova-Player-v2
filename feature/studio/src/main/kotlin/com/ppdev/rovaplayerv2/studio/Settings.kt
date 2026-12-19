@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ppdev.rovaplayerv2.designsystem.*
+import com.ppdev.rovaplayerv2.domain.AudioDecoder
+import com.ppdev.rovaplayerv2.domain.PcmOutputFormat
 import com.ppdev.rovaplayerv2.domain.Settings
 import com.ppdev.rovaplayerv2.domain.ThemeMode
 import com.ppdev.rovaplayerv2.domain.count
@@ -63,6 +65,31 @@ fun SettingsScreen(
             MenuRow("Notifications", "Manage playback controls in Android", onClick = notifications)
         }
         Group("Audio") {
+            Text(
+                "Choose one decoder. Unsupported streams are filtered; Rova won’t fall back to the other engine.",
+                Modifier.padding(top = 12.dp), style = type.bodyMedium, color = colors.onSurfaceVariant,
+            )
+            val decoders = listOf(AudioDecoder.Android, AudioDecoder.FFmpeg)
+            ChoiceChips(
+                labels = listOf("Android", "FFmpeg"),
+                selected = decoders.indexOf(settings.audioDecoder),
+                modifier = Modifier.padding(vertical = 10.dp),
+            ) { index -> change(settings.copy(audioDecoder = decoders[index])) }
+            Text(
+                "PCM output format",
+                Modifier.padding(top = 8.dp), style = type.labelLarge, color = colors.onSurface,
+            )
+            Text(
+                "Default uses Media3’s normal output. Float 32 requests floating-point PCM where the decoder and output path support it; Android may still convert it.",
+                Modifier.padding(top = 4.dp), style = type.bodySmall, color = colors.onSurfaceVariant,
+            )
+            val pcmFormats = listOf(PcmOutputFormat.Default, PcmOutputFormat.Float32)
+            ChoiceChips(
+                labels = listOf("Default", "Float 32"),
+                selected = pcmFormats.indexOf(settings.pcmOutputFormat),
+                modifier = Modifier.padding(vertical = 10.dp),
+            ) { index -> change(settings.copy(pcmOutputFormat = pcmFormats[index])) }
+            HorizontalDivider()
             MenuRow("Audio Studio", "Equalizer, DSP chain, output and formats", onClick = studio)
             HorizontalDivider()
             MenuRow("Device audio capabilities", "Outputs and formats reported by Android", onClick = devices)

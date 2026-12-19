@@ -41,13 +41,17 @@ Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeConfigure(
     return result == 0 ? JNI_TRUE : JNI_FALSE;
 }
 
-JNIEXPORT jint JNICALL
-Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeProcess(
-    JNIEnv *env, jobject self, jlong handle,
+typedef int32_t (*RovaAudioProcessFn)(
+    RovaAudioEngine *engine,
+    const uint8_t *input,
+    uint8_t *output,
+    size_t byte_count);
+
+static jint process_audio_buffers(
+    JNIEnv *env, jlong handle,
     jobject input_buffer, jint input_offset,
     jobject output_buffer, jint output_offset,
-    jint byte_count) {
-    (void)self;
+    jint byte_count, RovaAudioProcessFn process_fn) {
     if (handle == 0 || input_buffer == NULL || output_buffer == NULL
         || input_offset < 0 || output_offset < 0 || byte_count < 0) {
         return -1;
@@ -64,12 +68,35 @@ Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeProcess(
     if (input == NULL || output == NULL) {
         return -1;
     }
-    const int32_t written = rova_audio_engine_process(
+    return process_fn(
         (RovaAudioEngine *)(intptr_t)handle,
         input + input_offset,
         output + output_offset,
         (size_t)byte_count);
-    return written;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeProcess(
+    JNIEnv *env, jobject self, jlong handle,
+    jobject input_buffer, jint input_offset,
+    jobject output_buffer, jint output_offset,
+    jint byte_count) {
+    (void)self;
+    return process_audio_buffers(
+        env, handle, input_buffer, input_offset, output_buffer, output_offset,
+        byte_count, rova_audio_engine_process);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_ppdev_rovaplayerv2_playback_RustAudioEngine_nativeProcessFloat32(
+    JNIEnv *env, jobject self, jlong handle,
+    jobject input_buffer, jint input_offset,
+    jobject output_buffer, jint output_offset,
+    jint byte_count) {
+    (void)self;
+    return process_audio_buffers(
+        env, handle, input_buffer, input_offset, output_buffer, output_offset,
+        byte_count, rova_audio_engine_process_float32);
 }
 
 JNIEXPORT void JNICALL

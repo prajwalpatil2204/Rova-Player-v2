@@ -35,6 +35,8 @@ class PreferencesTest {
             showFormats = false,
             pauseOnDisconnect = false,
             audioFocus = false,
+            audioDecoder = AudioDecoder.FFmpeg,
+            pcmOutputFormat = PcmOutputFormat.Float32,
             dsp = DspSettings(eqEnabled = true, bands = List(10) { if (it == 3) 4f else 0f },
                 preampEnabled = true, preampDb = -2.5f),
         )
@@ -46,6 +48,21 @@ class PreferencesTest {
             """{"schema":1,"gains":[0,0,0,0,0,0,0,0,0,0],"db":999}""").apply()
         assertEquals(Settings(), prefs.settings())
         assertFalse(prefs.contains(SETTINGS_KEY))
+    }
+
+    @Test fun unknownAudioPreferencesFallBackToDefaults() {
+        val gains = "[0,0,0,0,0,0,0,0,0,0]"
+        val unknown = MemoryPreferences(mapOf(
+            SETTINGS_KEY to """{"schema":1,"gains":$gains,"audioDecoder":"future-backend","pcmOutputFormat":"float64"}""",
+        ))
+        val legacy = MemoryPreferences(mapOf(
+            SETTINGS_KEY to """{"schema":1,"gains":$gains}""",
+        ))
+
+        assertEquals(AudioDecoder.Android, unknown.settings().audioDecoder)
+        assertEquals(PcmOutputFormat.Default, unknown.settings().pcmOutputFormat)
+        assertEquals(AudioDecoder.Android, legacy.settings().audioDecoder)
+        assertEquals(PcmOutputFormat.Default, legacy.settings().pcmOutputFormat)
     }
 
     @Test fun playlistsAlwaysIncludeFavoritesAndIgnoreMalformedEntries() {

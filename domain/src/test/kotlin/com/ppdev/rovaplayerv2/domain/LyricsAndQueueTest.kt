@@ -39,6 +39,12 @@ class LyricsAndQueueTest {
         assertNull(SavedQueue(listOf("gone"), index = 0, positionMs = -1).restore(library))
     }
 
+    @Test fun dolbyFormatsAreRejectedOnlyWhenTheDecoderProbeReportsAProblem() {
+        assertNull(Stream(mime = "audio/ac3").problem)
+        assertNull(Stream(mime = "audio/eac3-joc").problem)
+        assertEquals("No decoder", Stream(mime = "audio/ac4", decoderIssue = "No decoder").problem)
+    }
+
     @Test fun dspSettingsAreBoundedAndPresetsDescribeTheActiveChain() {
         val active = DspSettings(eqEnabled = true, preampEnabled = true, preampDb = 3f)
         assertEquals("Preamp +3.0 dB → EQ · Flat", active.description)

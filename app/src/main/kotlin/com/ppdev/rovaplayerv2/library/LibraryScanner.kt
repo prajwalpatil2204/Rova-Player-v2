@@ -54,7 +54,7 @@ internal class LibraryScanner(private val context: Context) {
         }
     }
 
-    suspend fun scan(onProgress: (Int) -> Unit): ScanResult {
+    suspend fun scan(audioDecoder: AudioDecoder, onProgress: (Int) -> Unit): ScanResult {
         val coroutine = currentCoroutineContext()
         val roots = resolver.persistedUriPermissions.filter { it.isReadPermission && DocumentsContract.isTreeUri(it.uri) }
         val cached = index.read().associateBy { it.id }
@@ -102,7 +102,7 @@ internal class LibraryScanner(private val context: Context) {
                         continue
                     }
                     track.artwork?.let { covers.putIfAbsent(track.albumId, it) }
-                    tracks.add(track.copy(folder = path, folderUri = tree.toString(), stream = probe.evaluate(track.stream),
+                    tracks.add(track.copy(folder = path, folderUri = tree.toString(), stream = probe.evaluate(track.stream, audioDecoder),
                         lyricsUri = lyrics[file.base]?.let { uri(it.id).toString() }))
                     if (tracks.size % 10 == 0) onProgress(tracks.size)
                 }

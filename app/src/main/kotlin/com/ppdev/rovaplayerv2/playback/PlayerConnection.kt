@@ -3,6 +3,7 @@ package com.ppdev.rovaplayerv2.playback
 import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -137,6 +138,7 @@ internal class PlayerConnection(
     override fun onEvents(player: Player, events: Player.Events) = publish(player)
 
     override fun onPlayerError(error: PlaybackException) {
+        Log.e("RovaPlayer", "Playback failed (${error.errorCodeName})", error)
         message("Can’t play this track · ${error.errorCodeName.removePrefix("ERROR_CODE_").replace('_', ' ').lowercase()}")
     }
 

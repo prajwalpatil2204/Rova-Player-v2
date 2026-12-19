@@ -56,8 +56,10 @@ internal class RovaViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeSettings(value: Settings) {
         if (value == settings.value) return
+        val decoderChanged = value.audioDecoder != settings.value.audioDecoder
         settingsState.value = value
         prefs.save(value)
+        if (decoderChanged) rescan(manual = false)
     }
 
     fun savePlaylist(playlist: Playlist) {
@@ -98,6 +100,7 @@ internal class RovaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun rescan(manual: Boolean = true) {
+        val audioDecoder = settings.value.audioDecoder
         val generation = scanGeneration.incrementAndGet()
         scan?.cancel()
         collectionState.update { it.copy(scanCount = 0) }
@@ -105,7 +108,7 @@ internal class RovaViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val result = withContext(Dispatchers.IO) {
                     scanLock.withLock {
-                        scanner.scan { count ->
+                        scanner.scan(audioDecoder) { count ->
                             if (generation == scanGeneration.get()) collectionState.update { it.copy(scanCount = count) }
                         }
                     }

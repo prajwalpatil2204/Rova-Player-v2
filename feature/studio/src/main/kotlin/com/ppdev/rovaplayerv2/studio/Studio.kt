@@ -128,7 +128,7 @@ fun EffectsScreen(
             HorizontalDivider()
             MenuRow("Adjust equalizer and preamp", onClick = equalizer)
         }
-        Hint(if (nativeDspAvailable) "Rova’s Rust engine filters Media3-decoded 16-bit PCM in the audio sink. Android still controls final routing and mixing."
+        Hint(if (nativeDspAvailable) "Rova’s Rust engine processes Media3-decoded PCM16 or Float32, depending on the output-format setting and support. Android still controls final routing and mixing."
             else "The Rust DSP library is not available in this build; the audio sink is currently bypassed.")
         Group("Playback behaviour") {
             ToggleRow("Pause when headphones disconnect", "Pause when a wired or Bluetooth connection is lost.", settings.pauseOnDisconnect) {

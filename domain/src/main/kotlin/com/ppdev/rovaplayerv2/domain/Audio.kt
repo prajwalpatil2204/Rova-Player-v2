@@ -33,10 +33,8 @@ data class Stream(
         else -> null
     }
 
-    val problem: String? get() = when (codec) {
-        "AC-3", "E-AC-3", "E-AC-3 JOC", "AC-4" -> "Provider missing"
-        else -> decoderIssue
-    }
+    /** Decoder availability is probed for the selected backend; do not blacklist a codec by name. */
+    val problem: String? get() = decoderIssue
 
     val tag: String? get() = codec?.let {
         val resolution = if (quality == Quality.Lossy) bitrate?.let { b -> "${b / 1000} kbps" }
@@ -63,6 +61,17 @@ data class AudioOutput(
 
 enum class ThemeMode { System, Light, Dark }
 
+enum class AudioDecoder { Android, FFmpeg }
+
+/** Preferred PCM encoding offered to Media3's audio sink. The device route may still convert it. */
+enum class PcmOutputFormat {
+    /** Media3's usual output mode, which uses PCM16 for the sink. */
+    Default,
+
+    /** Request normalized IEEE-754 Float32 PCM where the decoder and route support it. */
+    Float32,
+}
+
 data class Settings(
     val theme: ThemeMode = ThemeMode.Dark,
     val tintArtwork: Boolean = true,
@@ -70,6 +79,8 @@ data class Settings(
     val showFormats: Boolean = true,
     val pauseOnDisconnect: Boolean = true,
     val audioFocus: Boolean = true,
+    val audioDecoder: AudioDecoder = AudioDecoder.Android,
+    val pcmOutputFormat: PcmOutputFormat = PcmOutputFormat.Default,
     val dsp: DspSettings = DspSettings(),
 )
 

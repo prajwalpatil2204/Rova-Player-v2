@@ -20,7 +20,8 @@ import com.ppdev.rovaplayerv2.domain.*
 
 enum class Section(val label: String, val icon: Int) {
     Playlists("Playlists", RovaIcons.Playlist), Artists("Artists", RovaIcons.Artist),
-    Albums("Albums", RovaIcons.Album), Songs("Songs", RovaIcons.Song), Folders("Folders", RovaIcons.Folder),
+    Albums("Albums", RovaIcons.Album), Genres("Genres", RovaIcons.Genre),
+    Songs("Songs", RovaIcons.Song), Folders("Folders", RovaIcons.Folder),
 }
 
 data class BrowseState(
@@ -35,6 +36,7 @@ data class BrowseState(
         Section.Playlists -> playlists.size
         Section.Artists -> music.artists.size
         Section.Albums -> music.albums.size
+        Section.Genres -> music.genres.size
         Section.Songs -> music.tracks.size
         Section.Folders -> folders.size
     }
@@ -46,6 +48,7 @@ class BrowseActions(
     val album: (String) -> Unit,
     val artist: (String) -> Unit,
     val playlist: (String) -> Unit,
+    val genre: (String) -> Unit,
     val folder: (MusicFolder) -> Unit,
     val play: (PlayerAction.Play) -> Unit,
     val more: (Track) -> Unit,

@@ -15,6 +15,7 @@ local.properties
 .externalNativeBuild/
 .cxx/
 captures/
+ffmpeg-decoder/src/main/jni/ffmpeg/
 
 *.p12
 .release-signing.env

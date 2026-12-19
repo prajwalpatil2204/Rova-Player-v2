@@ -190,12 +190,33 @@ val buildRustAudioEngine by tasks.registering {
 
 tasks.named("preBuild").configure { dependsOn(buildRustAudioEngine) }
 
+val ffmpegSource = rootProject.layout.projectDirectory.dir("ffmpeg-decoder/src/main/jni/ffmpeg").asFile
+val verifyFfmpegNative by tasks.registering {
+    doLast {
+        val missing = rustTargets.map { it.first }.flatMap { abi ->
+            listOf("avutil", "swresample", "avcodec").mapNotNull { name ->
+                File(ffmpegSource, "android-libs/$abi/lib$name.a").takeUnless { it.isFile && it.length() > 0L }
+            }
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "FFmpeg native libraries are missing. Run `bash scripts/setup-ffmpeg.sh` before packaging. " +
+                    "Missing: ${missing.joinToString()}"
+            )
+        }
+    }
+}
+tasks.matching { it.name.startsWith("package") || it.name.startsWith("bundle") }.configureEach {
+    dependsOn(verifyFfmpegNative)
+}
+
 dependencies {
     implementation(project(":domain"))
     implementation(project(":core:designsystem"))
     implementation(project(":feature:library"))
     implementation(project(":feature:player"))
     implementation(project(":feature:studio"))
+    implementation(project(":ffmpeg-decoder"))
     implementation(libs.core)
     implementation(libs.activity)
     implementation(libs.lifecycle.viewmodel)

@@ -28,7 +28,7 @@ internal fun SearchField(query: String, change: (String) -> Unit) {
     OutlinedTextField(
         value = query, onValueChange = change, modifier = Modifier.fillMaxWidth(), singleLine = true,
         textStyle = type.bodyLarge, shape = shapes.medium,
-        placeholder = { Text("Songs, albums, artists", style = type.bodyMedium) },
+        placeholder = { Text("Songs, albums, artists, genres", style = type.bodyMedium) },
         leadingIcon = { Glyph(RovaIcons.Search, 20.dp, colors.onSurfaceVariant, "Search your library") },
         trailingIcon = if (query.isNotEmpty()) {
             { IconAction(RovaIcons.Close, "Clear search", size = 18.dp) { change("") } }
@@ -52,15 +52,16 @@ fun SearchScreen(state: BrowseState, actions: BrowseActions) {
     val albums = if (filter == 0 || filter == 2) result.albums.drop(if (top == null) 0 else 1) else emptyList()
     val artists = if (filter == 0 || filter == 3) result.artists else emptyList()
     val playlists = if (filter == 0 || filter == 4) result.playlists else emptyList()
+    val genres = if (filter == 0 || filter == 5) result.genres else emptyList()
     Column(Modifier.fillMaxSize().padding(horizontal = gutter).padding(top = 20.dp)) {
         ScreenTitle("Search", modifier = Modifier.padding(bottom = 12.dp))
         SearchField(query, { query = it })
-        ChoiceChips(listOf("All", "Songs", "Albums", "Artists", "Playlists"), filter, Modifier.padding(vertical = 10.dp)) { filter = it }
+        ChoiceChips(listOf("All", "Songs", "Albums", "Artists", "Playlists", "Genres"), filter, Modifier.padding(vertical = 10.dp)) { filter = it }
         key(query, filter) {
             LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 if (query.isBlank()) {
                     if (state.music.tracks.isEmpty()) item { LibraryHint(state, actions) }
-                    else item { Hint("Search for a song, album, artist or playlist in your library.") }
+                    else item { Hint("Search for a song, album, artist, playlist or genre in your library.") }
                     return@LazyColumn
                 }
                 if (top != null) item {
@@ -89,7 +90,9 @@ fun SearchScreen(state: BrowseState, actions: BrowseActions) {
                 items(artists) { ArtistRow(it, actions) }
                 if (playlists.isNotEmpty()) item { ResultLabel("Playlists") }
                 items(playlists) { PlaylistRow(it, state.music, actions) }
-                if (top == null && songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty()) {
+                if (genres.isNotEmpty()) item { ResultLabel("Genres") }
+                items(genres, key = { it.id }) { GenreRow(it, actions) }
+                if (top == null && songs.isEmpty() && albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && genres.isEmpty()) {
                     item { Hint("No matches for “${query.trim()}”.") }
                 }
             }

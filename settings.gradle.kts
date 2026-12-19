@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Rova Player"
-include(":app", ":domain", ":core:designsystem", ":feature:library", ":feature:player", ":feature:studio")
+include(":app", ":domain", ":core:designsystem", ":feature:library", ":feature:player", ":feature:studio", ":ffmpeg-decoder")

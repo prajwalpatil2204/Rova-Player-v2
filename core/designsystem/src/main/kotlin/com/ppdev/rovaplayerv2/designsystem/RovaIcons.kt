@@ -22,6 +22,7 @@ object RovaIcons {
     val Info = R.drawable.ic_info
     val Album = R.drawable.ic_album
     val Artist = R.drawable.ic_artist
+    val Genre = R.drawable.ic_genre
     val Song = R.drawable.ic_song
     val Playlist = R.drawable.ic_playlist
     val Settings = R.drawable.ic_settings

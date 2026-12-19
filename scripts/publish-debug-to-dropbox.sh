@@ -2,16 +2,17 @@
 set -euo pipefail
 
 if (($# != 1)); then
-  echo "Usage: $0 <debug-apk>" >&2
+  echo "Usage: $0 <debug-apk|ffmpeg-lgpl-relink-bundle.tar.gz>" >&2
   exit 2
 fi
 
-apk="$1"
-case "$apk" in
-  app/build/outputs/apk/debug/*.apk) ;;
-  *) echo "Refusing to publish a non-debug APK: $apk" >&2; exit 2 ;;
+asset="$1"
+case "$asset" in
+  app/build/outputs/apk/debug/*.apk) asset_kind="apk" ;;
+  "${RUNNER_TEMP:-/tmp}/ffmpeg-lgpl-relink-bundle.tar.gz") asset_kind="relink" ;;
+  *) echo "Refusing to publish an unrecognized debug/compliance artifact: $asset" >&2; exit 2 ;;
 esac
-[[ -f "$apk" ]] || { echo "Debug APK not found: $apk" >&2; exit 1; }
+[[ -f "$asset" ]] || { echo "Artifact not found: $asset" >&2; exit 1; }
 
 : "${ROVA_DROPBOX_APP_KEY:?Set the ROVA_DROPBOX_APP_KEY Actions secret before publishing.}"
 : "${ROVA_DROPBOX_APP_SECRET:?Set the ROVA_DROPBOX_APP_SECRET Actions secret before publishing.}"
@@ -20,14 +21,18 @@ esac
 : "${GITHUB_SHA:?GITHUB_SHA is required to version the debug artifact.}"
 [[ "$ROVA_DROPBOX_FOLDER" == /* ]] || { echo "ROVA_DROPBOX_FOLDER must be an absolute Dropbox path." >&2; exit 2; }
 [[ "$GITHUB_SHA" =~ ^[[:xdigit:]]{40}$ ]] || { echo "GITHUB_SHA must be a full 40-character commit SHA." >&2; exit 2; }
+case "$asset_kind" in
+  apk) dropbox_name="rova-player-debug-${GITHUB_SHA:0:7}.apk" ;;
+  relink) dropbox_name="ffmpeg-lgpl-relink-bundle-${GITHUB_SHA:0:7}.tar.gz" ;;
+esac
 
-file_size="$(wc -c < "$apk")"
+file_size="$(wc -c < "$asset")"
 if ((file_size > 150 * 1024 * 1024)); then
-  echo "APK exceeds Dropbox's single-request upload limit; use an upload session." >&2
+  echo "Artifact exceeds Dropbox's single-request upload limit; use an upload session." >&2
   exit 1
 fi
 
-dropbox_path="${ROVA_DROPBOX_FOLDER%/}/rova-player-debug-${GITHUB_SHA:0:7}.apk"
+dropbox_path="${ROVA_DROPBOX_FOLDER%/}/$dropbox_name"
 dropbox_arg="$(python3 - "$dropbox_path" <<'PY'
 import json
 import sys
@@ -57,7 +62,7 @@ curl --fail-with-body --silent --show-error \
   --header "Authorization: Bearer $access_token" \
   --header "Content-Type: application/octet-stream" \
   --header "Dropbox-API-Arg: $dropbox_arg" \
-  --data-binary "@$apk" \
+  --data-binary "@$asset" \
   --output "$response_file"
 
 python3 - "$response_file" <<'PY'

@@ -43,8 +43,45 @@ class MusicTest {
         assertTrue(library.search("missing", emptyList()).songs.isEmpty())
     }
 
+    @Test fun genresNormalizeWhitespaceAndCaseAndSearchByTag() {
+        val library = Library(listOf(
+            track("new-jazz", title = "Blue", genre = " jazz  ", modified = 3),
+            track("old-jazz", title = "Night", genre = "Jazz", modified = 2),
+            track("rock", genre = "Rock", modified = 1),
+            track("plain-cafe", genre = "Cafe"),
+            track("accented-cafe", genre = "Café", modified = -1),
+            track("untagged", genre = "  \t "),
+        ))
+
+        assertEquals(listOf("Cafe", "Jazz", "Rock"), library.genres.map { it.name })
+        val cafe = library.byGenre.getValue("cafe")
+        assertEquals(listOf("plain-cafe", "accented-cafe"), cafe.tracks.map { it.id })
+        val jazz = library.byGenre.getValue("jazz")
+        assertEquals(listOf("new-jazz", "old-jazz"), jazz.tracks.map { it.id })
+
+        val results = library.search(" JAZZ ", emptyList())
+        assertEquals(listOf("Jazz"), results.genres.map { it.name })
+        assertEquals(listOf("new-jazz", "old-jazz"), results.songs.map { it.id })
+        assertEquals(listOf("Cafe"), library.search("café", emptyList()).genres.map { it.name })
+    }
+
+    @Test fun searchMatchesAllTermsAcrossMetadataAndIgnoresAccents() {
+        val library = Library(listOf(
+            track("joga", artist = "Björk", albumArtist = "Björk", album = "Debut", title = "Jóga", fileName = "01-Joga.flac"),
+            track("duet", artist = "Guest", albumArtist = "Björk", album = "Debut", title = "Duet", fileName = "02-duet.flac"),
+            track("ambient", artist = "Else", albumArtist = "Else", album = "Other", title = "Track", folder = "Ambient Set"),
+        ))
+
+        assertEquals(listOf("joga"), library.search("bjork joga", emptyList()).songs.map { it.id })
+        assertEquals(listOf("duet"), library.search("bjork duet", emptyList()).songs.map { it.id })
+        assertEquals(listOf("joga"), library.search("01-joga.flac", emptyList()).songs.map { it.id })
+        assertEquals(listOf("ambient"), library.search("ambient set", emptyList()).songs.map { it.id })
+    }
+
     private fun track(
         id: String, artist: String = "Artist", albumArtist: String = artist,
-        album: String = "Album", title: String = id, number: Int? = null, modified: Long = 0,
-    ) = Track(id, title, artist, album, albumArtist, number = number, modified = modified)
+        album: String = "Album", title: String = id, number: Int? = null,
+        genre: String? = null, fileName: String = title, folder: String = "", modified: Long = 0,
+    ) = Track(id, title, artist, album, albumArtist, number = number, genre = genre,
+        fileName = fileName, folder = folder, modified = modified)
 }

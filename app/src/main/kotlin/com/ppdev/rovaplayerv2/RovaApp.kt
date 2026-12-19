@@ -130,6 +130,7 @@ internal fun RovaApp(model: RovaViewModel, settings: Settings, rail: Boolean, ex
             Section.Playlists -> "Playlists"
             Section.Artists -> "Artists"
             Section.Albums -> "Albums"
+            Section.Genres -> "Genres"
             Section.Songs -> "Songs"
             Section.Folders -> "Folders"
         }
@@ -144,6 +145,7 @@ internal fun RovaApp(model: RovaViewModel, settings: Settings, rail: Boolean, ex
         album = { openPage("Album|$it", owner, overlay) },
         artist = { openPage("Artist|$it", owner, overlay) },
         playlist = { openPage("Playlist|$it", owner, overlay) },
+        genre = { openPage("Genre|$it", owner, overlay) },
         folder = { openPage("Folder|${it.uri}", owner, overlay) },
         play = ::dispatchAction,
         more = { moreTrack = it },
@@ -394,6 +396,9 @@ private fun PageHost(
         "Playlists" -> PlaylistsScreen(browse, actions, savePlaylist)
         "Artists" -> ArtistsScreen(browse, actions)
         "Albums" -> AlbumsScreen(browse, actions, history)
+        "Genres" -> GenresScreen(browse, actions)
+        "Genre" -> browse.music.byGenre[id]?.let { GenreScreen(it, browse, actions) }
+            ?: MissingPage("Genre is no longer in this library.", back)
         "Songs" -> SongsScreen(browse, actions)
         "Folders" -> FoldersScreen(browse, actions, rescan, forgetFolder)
         "Album" -> browse.music.byAlbum[id]?.let { AlbumScreen(it, browse, actions, settings.tintArtwork) }
@@ -512,10 +517,13 @@ private fun LicensesScreen(back: () -> Unit, open: (String) -> Unit) {
             Hint("Rova Player includes these open-source components.")
             MenuRow("AndroidX and Media3", "Apache License 2.0") { open("License|apache") }
             HorizontalDivider()
+            MenuRow("FFmpeg audio decoder", "FFmpeg n6.0 · LGPL 2.1 or later") { open("License|ffmpeg") }
+            HorizontalDivider()
             MenuRow("Inter", "SIL Open Font License 1.1") { open("License|inter") }
             MenuRow("Inter Tight", "SIL Open Font License 1.1") { open("License|inter_tight") }
             HorizontalDivider()
             MenuRow("JetBrains Mono", "SIL Open Font License 1.1") { open("License|jetbrains_mono") }
+            Hint("The matching FFmpeg LGPL source and relink bundle accompanies distributable APK builds.")
             Hint("Full license texts are included in the Rova Player source and app resources.")
         }
     }
@@ -526,6 +534,7 @@ private fun LicenseTextScreen(name: String, back: () -> Unit) {
     val context = LocalContext.current
     val resource = when (name.lowercase()) {
         "apache" -> R.raw.apache_license
+        "ffmpeg" -> R.raw.ffmpeg_lgpl_license
         "inter" -> DesignResources.raw.inter_license
         "inter_tight" -> DesignResources.raw.inter_tight_license
         else -> DesignResources.raw.jetbrains_mono_license
@@ -539,6 +548,7 @@ private fun LicenseTextScreen(name: String, back: () -> Unit) {
         Column(Modifier.padding(horizontal = gutter).padding(top = 12.dp)) {
             ScreenTitle(when (name.lowercase()) {
                 "apache" -> "Apache 2.0"
+                "ffmpeg" -> "FFmpeg · LGPL 2.1+"
                 "inter_tight" -> "Inter Tight · OFL 1.1"
                 "inter" -> "Inter · OFL 1.1"
                 else -> "JetBrains Mono · OFL 1.1"

@@ -62,9 +62,13 @@ private fun Capabilities(device: AudioOutput) {
 private data class ReportGroup(val title: String, val source: String, val values: List<Pair<String, String?>>)
 
 private fun report(
-    track: Track, active: AudioOutput?, dsp: DspSettings, nativeDspAvailable: Boolean,
+    track: Track, active: AudioOutput?, settings: Settings, nativeDspAvailable: Boolean,
 ): List<ReportGroup> {
     val stream = track.stream
+    val decoderSource = when (settings.audioDecoder) {
+        AudioDecoder.Android -> "Android MediaCodecList"
+        AudioDecoder.FFmpeg -> "FFmpeg native build"
+    }
     return listOf(
         ReportGroup("Stream", "Read from the file", listOf(
             "Codec" to stream.codec, "Stream MIME" to stream.mime,
@@ -72,13 +76,17 @@ private fun report(
             "Channels" to stream.channels?.toString(), "Average bitrate" to stream.bitrate?.let { "${it / 1000} kbps" },
             "Duration" to track.durationMs.takeIf { it > 0 }?.let(::clock),
         )),
-        ReportGroup("Decode", "MediaCodecList", listOf(
+        ReportGroup("Decode", decoderSource, listOf(
             "Reported decoder" to stream.decoder, "Restriction" to stream.problem,
         ).filterNot { it.first == "Restriction" && it.second == null }),
         ReportGroup("Output path", "Current settings", listOf(
             "Engine" to "Media3 ExoPlayer",
             "Rust DSP" to if (nativeDspAvailable) dsp.description else "Unavailable · bypassed",
-            "PCM chain" to "16-bit interleaved", "Output" to active?.name,
+            "PCM output" to when (settings.pcmOutputFormat) {
+                PcmOutputFormat.Default -> "Default"
+                PcmOutputFormat.Float32 -> "Float 32 requested · where supported"
+            },
+            "Output" to active?.name,
             "Mixer" to "Android system mixer", "Bit-perfect" to "No",
         )),
         ReportGroup("File", "Storage", listOf(
@@ -94,7 +102,7 @@ fun TrackInfoScreen(
     copy: (String) -> Unit, back: () -> Unit,
 ) {
     val active = outputs.firstOrNull { it.active }
-    val groups = report(track, active, settings.dsp, nativeDspAvailable)
+    val groups = report(track, active, settings, nativeDspAvailable)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         BackBar(back) {
             TextAction("Copy report") {
@@ -125,7 +133,7 @@ fun TrackInfoScreen(
                     Glyph(if (problem != null) RovaIcons.Warning else RovaIcons.Check, 20.dp, color)
                     Column(Modifier.weight(1f)) {
                         Text(if (problem == null) "Supported on this device" else "Can’t play · $problem", style = type.labelMedium, color = color)
-                        if (problem == null) Text("The platform reports a decoder and a compatible output.",
+                        if (problem == null) Text("The selected ${settings.audioDecoder.name} decoder and current output report this format as playable.",
                             style = type.labelSmall, color = colors.onSurfaceVariant)
                     }
                 }

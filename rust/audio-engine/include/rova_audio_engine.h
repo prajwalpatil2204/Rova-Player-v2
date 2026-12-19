@@ -20,7 +20,14 @@ int32_t rova_audio_engine_configure(
     float preamp_db,
     const float *band_db,
     size_t band_count);
+/* Interleaved native-endian signed PCM16. Input and output must not overlap. */
 int32_t rova_audio_engine_process(
+    RovaAudioEngine *engine,
+    const uint8_t *input,
+    uint8_t *output,
+    size_t byte_count);
+/* Interleaved native-endian IEEE-754 PCM Float32, normalized to [-1, 1]. */
+int32_t rova_audio_engine_process_float32(
     RovaAudioEngine *engine,
     const uint8_t *input,
     uint8_t *output,

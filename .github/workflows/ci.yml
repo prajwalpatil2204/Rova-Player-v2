@@ -15,8 +15,13 @@ on:
       - '**/README.*'
   workflow_dispatch:
     inputs:
+      publish_debug_release:
+        description: Create a draft QA release with the raw APK and matching LGPL source/relink bundle (repository users with write access only)
+        required: false
+        type: boolean
+        default: true
       publish_debug_to_dropbox:
-        description: Publish the debug APK to the private Dropbox QA folder
+        description: Also publish the debug APK and matching FFmpeg source/relink bundle to Dropbox
         required: false
         type: boolean
         default: false
@@ -171,8 +176,8 @@ jobs:
               raise SystemExit(result.returncode)
           PY
 
-      - name: Install SDK platform and pinned NDK
-        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+      - name: Install SDK platform, pinned NDK and CMake
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Set up Rust and Android targets
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
@@ -191,14 +196,29 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-android-ndk-27.2.12479018-
 
+      - name: Cache FFmpeg source and native libraries
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: ffmpeg-decoder/src/main/jni/ffmpeg
+          key: ffmpeg-${{ runner.os }}-media3-1.8.0-n6.0-ndk-27.2.12479018-${{ hashFiles('scripts/setup-ffmpeg.sh', 'ffmpeg-decoder/src/main/jni/build_ffmpeg.sh', 'ffmpeg-decoder/src/main/jni/CMakeLists.txt') }}
+
+      - name: Build pinned FFmpeg audio decoders
+        run: bash scripts/setup-ffmpeg.sh
+
+      - name: Package matching LGPL source and relink bundle
+        run: bash scripts/package-ffmpeg-relink.sh "$RUNNER_TEMP/ffmpeg-lgpl-relink-bundle.tar.gz"
+
       - name: Build debug APK
         run: bash scripts/run-gradle-ci.sh android-debug-package :app:assembleDebug
 
       - name: Verify native ELF 16 KB page alignment
-        run: >-
-          python3 scripts/verify-native-elf-alignment.py
-          --ndk "$ANDROID_HOME/ndk/27.2.12479018"
-          --jni-libs app/build/generated/rustJniLibs
+        run: |
+          apk="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$apk"
+          python3 scripts/verify-native-elf-alignment.py \
+            --ndk "$ANDROID_HOME/ndk/27.2.12479018" \
+            --jni-libs app/build/generated/rustJniLibs \
+            --apk "$apk"
 
       - name: Verify debug APK ZIP alignment
         run: |
@@ -214,14 +234,24 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish debug APK to Dropbox
+      - name: Upload matching LGPL source and relink bundle
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ffmpeg-lgpl-relink-bundle
+          path: ${{ runner.temp }}/ffmpeg-lgpl-relink-bundle.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish debug APK and source bundle to Dropbox
         if: github.event_name == 'workflow_dispatch' && inputs.publish_debug_to_dropbox
         env:
           ROVA_DROPBOX_APP_KEY: ${{ secrets.ROVA_DROPBOX_APP_KEY }}
           ROVA_DROPBOX_APP_SECRET: ${{ secrets.ROVA_DROPBOX_APP_SECRET }}
           ROVA_DROPBOX_REFRESH_TOKEN: ${{ secrets.ROVA_DROPBOX_REFRESH_TOKEN }}
           ROVA_DROPBOX_FOLDER: /Rova Player/Debug Builds
-        run: bash scripts/publish-debug-to-dropbox.sh app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          bash scripts/publish-debug-to-dropbox.sh app/build/outputs/apk/debug/app-debug.apk
+          bash scripts/publish-debug-to-dropbox.sh "$RUNNER_TEMP/ffmpeg-lgpl-relink-bundle.tar.gz"
 
       - name: Restore release signing key from repository secrets
         if: startsWith(github.ref, 'refs/tags/v')
@@ -262,11 +292,15 @@ jobs:
             "-ProvaVersionCode=$GITHUB_RUN_NUMBER" \
             "-ProvaVersionName=$version_name"
 
-      - name: Verify release APK ZIP alignment
+      - name: Verify release APK native ELF and ZIP alignment
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$apk"
+          python3 scripts/verify-native-elf-alignment.py \
+            --ndk "$ANDROID_HOME/ndk/27.2.12479018" \
+            --jni-libs app/build/generated/rustJniLibs \
+            --apk "$apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$apk"
 
       - name: Upload release APK and bundle as workflow artifacts
@@ -277,8 +311,67 @@ jobs:
           path: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+            ${{ runner.temp }}/ffmpeg-lgpl-relink-bundle.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+  debug-qa-release:
+    name: Draft QA release with APK and FFmpeg source bundle
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_debug_release && github.ref_type == 'branch'
+    needs: android-package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download debug APK from build artifact
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: rova-player-debug
+          path: ${{ runner.temp }}/rova-player-debug
+
+      - name: Download matching LGPL source and relink bundle
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: ffmpeg-lgpl-relink-bundle
+          path: ${{ runner.temp }}/ffmpeg-lgpl-relink-bundle
+
+      - name: Attach APK and matching FFmpeg bundle to a draft QA release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk_dir="$RUNNER_TEMP/rova-player-debug"
+          mapfile -t apks < <(find "$apk_dir" -type f -name '*.apk' -print)
+          if (( ${#apks[@]} != 1 )); then
+            echo "::error::Expected exactly one debug APK, found ${#apks[@]}."
+            exit 1
+          fi
+
+          bundle="$RUNNER_TEMP/ffmpeg-lgpl-relink-bundle/ffmpeg-lgpl-relink-bundle.tar.gz"
+          if [[ ! -f "$bundle" ]]; then
+            echo "::error::The matching FFmpeg source/relink bundle is missing."
+            exit 1
+          fi
+
+          short_sha="${GITHUB_SHA:0:7}"
+          apk_name="rova-player-debug-${short_sha}.apk"
+          bundle_name="ffmpeg-lgpl-relink-bundle-${short_sha}.tar.gz"
+          release_tag="qa-debug-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          release_title="Rova Player QA debug ${short_sha}"
+          release_notes="Draft QA debug APK and matching FFmpeg LGPL source/relink bundle for commit ${GITHUB_SHA}. This build uses the separate .debug application ID and CI debug signing key; it is not a production-signed release."
+          cp -- "${apks[0]}" "$RUNNER_TEMP/$apk_name"
+          cp -- "$bundle" "$RUNNER_TEMP/$bundle_name"
+
+          gh release create "$release_tag" "$RUNNER_TEMP/$apk_name" "$RUNNER_TEMP/$bundle_name" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --prerelease \
+            --title "$release_title" \
+            --notes "$release_notes"
+          echo "::notice::Created draft QA release $release_tag with APK $apk_name and matching LGPL bundle $bundle_name."
 
   rust:
     name: Rust tests and Clippy scan

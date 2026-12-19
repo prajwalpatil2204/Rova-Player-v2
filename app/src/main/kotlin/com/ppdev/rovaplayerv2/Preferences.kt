@@ -76,6 +76,17 @@ private fun themeMode(value: String?): ThemeMode = when (value?.lowercase()) {
     else -> ThemeMode.Dark
 }
 
+private fun audioDecoder(value: String?): AudioDecoder = when (value?.lowercase()) {
+    "ffmpeg" -> AudioDecoder.FFmpeg
+    "android" -> AudioDecoder.Android
+    else -> AudioDecoder.Android
+}
+
+private fun pcmOutputFormat(value: String?): PcmOutputFormat = when (value?.lowercase()) {
+    "float32" -> PcmOutputFormat.Float32
+    else -> PcmOutputFormat.Default
+}
+
 private fun SharedPreferences.resetSettings(): Settings {
     edit().remove(SETTINGS_KEY).apply()
     return Settings()
@@ -96,6 +107,8 @@ internal fun SharedPreferences.settings(): Settings {
             showFormats = data.optBoolean("formats", true),
             pauseOnDisconnect = data.optBoolean("noisy", true),
             audioFocus = data.optBoolean("focus", true),
+            audioDecoder = audioDecoder(data.string("audioDecoder")),
+            pcmOutputFormat = pcmOutputFormat(data.string("pcmOutputFormat")),
             dsp = DspSettings(
                 eqEnabled = data.optBoolean("eq"),
                 bands = List(bandFrequencies.size) { gains.getDouble(it).toFloat() },
@@ -118,6 +131,8 @@ internal fun SharedPreferences.save(settings: Settings) {
         put("formats", settings.showFormats)
         put("noisy", settings.pauseOnDisconnect)
         put("focus", settings.audioFocus)
+        put("audioDecoder", if (settings.audioDecoder == AudioDecoder.FFmpeg) "ffmpeg" else "android")
+        put("pcmOutputFormat", if (settings.pcmOutputFormat == PcmOutputFormat.Float32) "float32" else "default")
         put("eq", settings.dsp.eqEnabled)
         put("gains", JSONArray(settings.dsp.bands))
         put("preamp", settings.dsp.preampEnabled)

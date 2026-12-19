@@ -1,6 +1,36 @@
 package com.ppdev.rovaplayerv2.domain
 
+import java.text.Normalizer
 import java.util.Locale
+
+private val searchWhitespace = Regex("\\s+")
+private fun genreKey(value: String) = searchableText(value)
+
+private fun searchableText(value: String): String {
+    val decomposed = Normalizer.normalize(value, Normalizer.Form.NFD)
+    val withoutMarks = buildString(decomposed.length) {
+        for (character in decomposed) {
+            when (Character.getType(character)) {
+                Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(),
+                Character.ENCLOSING_MARK.toInt() -> Unit
+                else -> append(character)
+            }
+        }
+    }
+    return withoutMarks.lowercase(Locale.ROOT).replace(searchWhitespace, " ").trim()
+}
+
+private fun searchTokens(value: String) = searchableText(value).split(searchWhitespace).filter(String::isNotBlank)
+
+private data class SearchFields(val all: String, val primary: String) {
+    fun matches(tokens: List<String>) = tokens.all { all.contains(it) }
+    fun matchesPrimary(tokens: List<String>) = tokens.all { primary.contains(it) }
+}
+
+private fun searchFields(primary: String, vararg additional: String?): SearchFields = SearchFields(
+    all = searchableText((listOf(primary) + additional.filterNotNull()).joinToString(" ")),
+    primary = searchableText(primary),
+)
 
 /** The ID is the opaque document URI, not a title or a filesystem path. */
 data class Track(
@@ -45,6 +75,8 @@ class Artist(val name: String, val albums: List<Album>) {
     val tracks = albums.flatMap { it.tracks }
 }
 
+data class Genre(val id: String, val name: String, val tracks: List<Track>)
+
 /** Built once per scan. Every screen, search result and queue entry uses the same track IDs. */
 class Library(input: List<Track> = emptyList()) {
     val byId = input.associateBy { it.id }
@@ -56,21 +88,42 @@ class Library(input: List<Track> = emptyList()) {
     val artists = albums.groupBy { it.artist }.map { (name, albums) ->
         Artist(name, albums.sortedByDescending { it.year })
     }.sortedBy { it.name.lowercase() }
+    val genres = tracks.mapNotNull { track ->
+        track.genre?.trim()?.replace(searchWhitespace, " ")?.takeIf(String::isNotEmpty)?.let { it to track }
+    }.groupBy { genreKey(it.first) }.map { (id, entries) ->
+        val name = entries.map { it.first }.distinct()
+            .minWithOrNull(compareBy<String> { it.lowercase(Locale.ROOT) }.thenBy { it }) ?: id
+        Genre(id, name, entries.map { it.second })
+    }.sortedWith(compareBy<Genre> { it.name.lowercase(Locale.ROOT) }.thenBy { it.name })
+    val byGenre = genres.associateBy(Genre::id)
+    // Search runs on each keystroke; normalize metadata once when this library snapshot is built.
+    private val trackSearchFields = tracks.associate { track ->
+        track.id to searchFields(track.title, track.artist, track.albumArtist, track.album,
+            track.genre, track.fileName, track.folder)
+    }
+    private val albumSearchFields = albums.associate { album ->
+        album.id to searchFields(album.title, album.artist, album.year?.toString(),
+            album.tracks.mapNotNull { it.genre }.joinToString(" "))
+    }
+    private val artistSearchFields = artists.associate { artist ->
+        artist.name to searchFields(artist.name, artist.tracks.mapNotNull { it.genre }.joinToString(" "))
+    }
+    private val genreSearchFields = genres.associate { genre -> genre.id to searchFields(genre.name) }
 
     fun resolve(ids: List<String>) = ids.mapNotNull(byId::get)
     fun recentAlbums(history: List<String>) = resolve(history).mapNotNull { byAlbum[it.albumId] }.distinctBy { it.id }
 
     fun search(query: String, playlists: List<Playlist>): Results {
-        val q = query.trim()
-        if (q.isEmpty()) return Results()
-        fun String.matchesQuery() = contains(q, ignoreCase = true)
+        val tokens = searchTokens(query)
+        if (tokens.isEmpty()) return Results()
         return Results(
-            tracks.filter { it.title.matchesQuery() || it.artist.matchesQuery() || it.album.matchesQuery() }
-                .sortedByDescending { it.title.matchesQuery() },
-            albums.filter { it.title.matchesQuery() || it.artist.matchesQuery() }
-                .sortedByDescending { it.title.matchesQuery() },
-            artists.filter { it.name.matchesQuery() },
-            playlists.filter { it.name.matchesQuery() },
+            songs = tracks.filter { trackSearchFields.getValue(it.id).matches(tokens) }
+                .sortedByDescending { trackSearchFields.getValue(it.id).matchesPrimary(tokens) },
+            albums = albums.filter { albumSearchFields.getValue(it.id).matches(tokens) }
+                .sortedByDescending { albumSearchFields.getValue(it.id).matchesPrimary(tokens) },
+            artists = artists.filter { artistSearchFields.getValue(it.name).matches(tokens) },
+            playlists = playlists.filter { searchFields(it.name).matches(tokens) },
+            genres = genres.filter { genreSearchFields.getValue(it.id).matches(tokens) },
         )
     }
 }
@@ -80,6 +133,7 @@ data class Results(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    val genres: List<Genre> = emptyList(),
 )
 
 const val FAVORITES = "favorites"

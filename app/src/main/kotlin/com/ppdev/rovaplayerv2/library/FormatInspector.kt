@@ -6,6 +6,8 @@ import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
+import com.ppdev.rovaplayerv2.domain.AudioDecoder
 import com.ppdev.rovaplayerv2.domain.Stream
 
 internal fun inspectStream(context: Context, uri: Uri): Stream {
@@ -37,34 +39,64 @@ internal fun inspectStream(context: Context, uri: Uri): Stream {
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 internal class DecoderProbe {
     private val codecs by lazy {
         runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filterNot { it.isEncoder } }.getOrNull()
     }
-    private val cache = mutableMapOf<Triple<String, Int?, Int?>, Stream>()
+    private val cache = mutableMapOf<ProbeKey, Stream>()
 
-    fun evaluate(stream: Stream): Stream {
-        val mime = stream.mime ?: return stream
-        if (stream.problem != null) return stream
-        if (mime == "audio/raw") return stream.copy(decoder = "PCM · no decoder needed")
-        val key = Triple(mime, stream.sampleRate, stream.channels)
-        val report = cache.getOrPut(key) { runCatching { find(stream, mime) }.getOrDefault(stream) }
+    fun evaluate(stream: Stream, backend: AudioDecoder): Stream {
+        val mime = stream.mime ?: return stream.copy(decoder = null, decoderIssue = null)
+        if (mime == "audio/raw") return stream.copy(decoder = "PCM · no decoder needed", decoderIssue = null)
+        val key = ProbeKey(backend, mime, stream.sampleRate, stream.channels)
+        val report = cache.getOrPut(key) {
+            runCatching {
+                when (backend) {
+                    AudioDecoder.Android -> findAndroid(stream, mime)
+                    AudioDecoder.FFmpeg -> findFfmpeg(stream, mime)
+                }
+            }.getOrElse {
+                stream.copy(
+                    decoder = null,
+                    decoderIssue = if (backend == AudioDecoder.FFmpeg) "FFmpeg decoder check failed" else "Android decoder check failed",
+                )
+            }
+        }
         return stream.copy(decoder = report.decoder, decoderIssue = report.decoderIssue)
     }
 
-    private fun find(stream: Stream, mime: String): Stream {
-        val decoders = codecs?.filter { mime in it.supportedTypes } ?: return stream
-        if (decoders.isEmpty()) return stream.copy(decoderIssue = "No decoder")
+    private fun findAndroid(stream: Stream, mime: String): Stream {
+        val availableCodecs = codecs ?: return stream.copy(decoder = null, decoderIssue = "Android decoder list unavailable")
+        val decoders = availableCodecs.filter { mime in it.supportedTypes }
+        if (decoders.isEmpty()) return stream.copy(decoder = null, decoderIssue = "No Android decoder")
         var channelsFit = false
         for (decoder in decoders) {
-            val caps = decoder.getCapabilitiesForType(mime).audioCapabilities ?: continue
+            val caps = runCatching { decoder.getCapabilitiesForType(mime).audioCapabilities }.getOrNull() ?: continue
             val channels = stream.channels
             if (channels != null && channels > caps.maxInputChannelCount) continue
             channelsFit = true
             if (stream.sampleRate?.let(caps::isSampleRateSupported) != false) {
-                return stream.copy(decoder = decoder.name)
+                return stream.copy(decoder = decoder.name, decoderIssue = null)
             }
         }
-        return stream.copy(decoderIssue = if (channelsFit) "Sample rate not supported" else "Too many channels")
+        return stream.copy(
+            decoder = null,
+            decoderIssue = if (channelsFit) "Sample rate not supported" else "Too many channels",
+        )
     }
+
+    private fun findFfmpeg(stream: Stream, mime: String): Stream {
+        val decoder = FfmpegLibrary.getDecoderName(mime)
+        if (decoder != null) return stream.copy(decoder = decoder, decoderIssue = null)
+        val issue = if (FfmpegLibrary.isAvailable()) "Unsupported by this FFmpeg build" else "FFmpeg native library unavailable"
+        return stream.copy(decoder = null, decoderIssue = issue)
+    }
+
+    private data class ProbeKey(
+        val backend: AudioDecoder,
+        val mime: String,
+        val sampleRate: Int?,
+        val channels: Int?,
+    )
 }
